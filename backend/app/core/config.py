@@ -2,7 +2,7 @@
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-API_VERSION = "0.1.3"
+API_VERSION = "0.1.4"
 API_PREFIX = "/api/v1"
 
 

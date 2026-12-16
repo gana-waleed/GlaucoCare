@@ -10,7 +10,7 @@ NEW = {"email": "Omar.Fathy@Example.com", "password": "a-long-enough-password", 
 
 def test_health_needs_no_token(api):
     body = api.get("/health", token=None, expect=200).json()
-    assert body["status"] == "ok" and body["api_version"] == "0.1.3"
+    assert body["status"] == "ok" and body["api_version"] == "0.1.4"
 
 
 def test_register_creates_an_unlinked_patient(api):

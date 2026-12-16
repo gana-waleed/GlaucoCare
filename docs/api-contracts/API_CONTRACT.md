@@ -1,6 +1,6 @@
 # GlaucoCare API contract
 
-Draft 0.1.3, 27 November 2026. Status: **proposed to the app team, waiting for their review.** The backend implements every operation in it (see the project README).
+Draft 0.1.4, 16 December 2026. Status: **proposed to the app team, waiting for their review.** The backend implements every operation in it (see the project README).
 
 This is the agreement between the backend and the apps that talk to it (the mobile app and any web page). Once both sides accept it, the frontend can be built on the sample files in `mocks/` while the backend is built behind the same contract, and the two are joined at the end.
 
@@ -71,7 +71,7 @@ Step by step, for the doctor's screens:
 | `ungradable` | The image failed the quality gate. `result` is `null`. | "Image quality too low", the reasons from `quality.flags`, and a button to retake the photograph. |
 | `abstained` | The model was not confident enough. | "Needs clinician review". The probability and heat map are there for the doctor, but do not present them as a finding. |
 
-   When `status` is `failed`, show `error.message` and offer `POST /scans/{scan_id}/analyses` to run it again.
+   When `status` is `failed`, show `error.message` and offer `POST /scans/{scan_id}/analyses` to run it again. `error.code` says why: `worker_error`, `worker_timeout`, `consent_withdrawn`, or `model_unavailable` when the server has no model installed (the photograph is kept; running it again only helps once a model is in place).
 5. **Review.** Each scan has one report. A report in status `draft` is created when the scan's first analysis completes, including `ungradable` and `abstained`. A later analysis of the same scan rebuilds that draft: `version` goes up by one, `draft_text` and `analysis_id` change, and `clinician_assessment` and `recommendation` are cleared because they were about the previous analysis. A failed analysis creates and changes nothing. `GET /reports?status=draft` is the doctor's work list. `draft_text` is written by the system and cannot be edited. The doctor fills `clinician_assessment`, `recommendation` and `clinician_notes` with `PATCH /reports/{id}`. Every edit and every decision must carry the `version` of the report that is on the screen. If a new analysis has rebuilt the draft in the meantime, the answer is `409 report_changed`: load the report again and let the doctor review the new draft. This is what stops a doctor from signing a result they have not seen.
 6. **Decide.** `POST /reports/{id}/decision`:
    - `approve` signs the report. It needs `clinician_assessment` and `recommendation` to be set, otherwise the answer is `409 report_incomplete`. While a new analysis of the scan is still running the answer is `409 analysis_in_progress`. Once signed, the scan cannot be analysed again (`409 report_already_signed`); upload a new scan instead. A signed report can never be changed again (`409 report_already_signed`), and from this moment the patient can see it.
@@ -150,6 +150,7 @@ Any call can answer `422 validation_error` (for example a page size over 100 or 
 | 413 | `file_too_large` | Image over 15 MB. | Ask for a smaller image. |
 | 415 | `unsupported_image_type` | Not a JPEG or PNG. | Ask for JPEG or PNG. |
 | 429 | `rate_limited` | Too many calls. | Wait for `Retry-After` seconds. |
+| 503 | `model_unavailable` | `GET /models/current` when no model is installed on the server. | Show that screening is not available yet. |
 | 500 | `internal_error` | A fault on the server. | Show a general error with the `request_id`. |
 
 ## 7. Assumptions to confirm
@@ -216,6 +217,7 @@ python tools/build_contract_html.py
 | Version | Date | Change |
 |---|---|---|
 | 0.1.0 | 2026-11-27 | First draft: 29 operations, built from slides 7 and 12 to 14 of the project presentation and section 3.4 of the manuscript. |
+| 0.1.4 | 2026-12-16 | A server with no model installed now says so. `GET /models/current` answers the new `503 model_unavailable` instead of `500`, and an analysis fails at once with `error.code` `model_unavailable` instead of waiting for the timeout. The values of an analysis `error.code` are now listed. No other field or route changed. |
 | 0.1.3 | 2026-11-27 | From the security review. `version` is now required in `PATCH /reports/{id}` and in `POST /reports/{id}/decision`, with the new error `report_changed`. New `POST /me/password`, new field `user.must_change_password`, new error `password_change_required`. New contract-wide `413 request_too_large`. Consent is also required to run an analysis again. 32 operations. |
 | 0.1.2 | 2026-11-27 | No field or route changed. Written down: one report per scan and how a new analysis rebuilds its draft; `analysis_in_progress` on approve; how `screening_result` is derived; what the two dashboard counters count. Sample `me_reports` corrected to follow the `screening_result` rule. |
 | 0.1.1 | 2026-11-27 | Security fix. Removed linking a new patient account to a clinic record by matching email. Added `POST /patients/{patient_id}/link-code` and `POST /me/link`, and the error codes `invalid_link_code` and `already_linked`. 31 operations. |

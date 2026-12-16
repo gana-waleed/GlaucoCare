@@ -23,6 +23,7 @@ from app.models import Analysis, Report, Scan, User, as_utc, new_id, utcnow
 from app.schemas import AnalysisOut, Eye, ModelInfo, ScanAccepted, ScanOut, ScanPage
 from app.services import audit
 from app.services.consent import has_active_consent
+from app.services.inference.engine import ModelPackageError
 from app.services.storage import MEDIA
 
 router = APIRouter()
@@ -120,7 +121,10 @@ def read_image(upload: UploadFile, settings: Settings) -> tuple[bytes, str, int,
 
 @router.get("/models/current", response_model=ModelInfo, tags=["System"])
 def current_model(request: Request, user: User = Depends(staff)):
-    package = request.app.state.get_package()
+    try:
+        package = request.app.state.get_package()
+    except ModelPackageError:
+        raise ApiError(503, "model_unavailable", "No model is installed on this server.")
     low, high = package.band
     return {"name": package.name, "version": package.version, "task": package.meta["task"],
             "input_size": package.size, "threshold": package.threshold,

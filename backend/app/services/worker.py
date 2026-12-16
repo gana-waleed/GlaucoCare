@@ -20,7 +20,7 @@ from sqlalchemy import select, update
 from app.models import Analysis, Scan, utcnow
 from app.services import audit, reports
 from app.services.consent import has_active_consent
-from app.services.inference.engine import ModelPackage
+from app.services.inference.engine import ModelPackage, ModelPackageError
 
 log = logging.getLogger("glaucocare.worker")
 _packages: dict[str, ModelPackage] = {}
@@ -58,6 +58,21 @@ def claim(db) -> str | None:
                      .values(status="processing", started_at=utcnow(), attempts=Analysis.attempts + 1))
     db.commit()
     return job_id if won.rowcount == 1 else None
+
+
+def fail_without_model(db, job_id: str) -> None:
+    """No model is installed, so the job cannot run. It fails at once with a reason the client can
+    show, instead of waiting in `processing` until the timeout. The photograph is kept, and the
+    analysis can be asked for again once a model is in place."""
+    row = db.get(Analysis, job_id)
+    scan = db.get(Scan, row.scan_id)
+    row.status, row.completed_at = "failed", utcnow()
+    row.error_code = "model_unavailable"
+    row.error_message = "No model is installed on this server. Run the analysis again later."
+    audit.record(db, None, "analysis.run", "analysis", row.id, scan.patient_id,
+                 {"model_version": None, "status": "failed", "outcome": None, "reason": "model_unavailable"},
+                 organisation_id=scan.organisation_id)
+    db.commit()
 
 
 def process(db, storage, package, job_id: str) -> None:
@@ -106,13 +121,21 @@ def run_pending(app, limit: int = 100) -> int:
     """Process queued jobs until the queue is empty. Returns how many were processed."""
     settings = app.state.settings
     done = 0
+    try:
+        package = app.state.get_package()
+    except ModelPackageError as problem:
+        package = None
+        log.error("no model package, queued analyses will fail: %s", problem)
     with app.state.session_factory() as db:
         requeue_stale(db, settings)
         while done < limit:
             job_id = claim(db)
             if job_id is None:
                 break
-            process(db, app.state.storage, app.state.get_package(), job_id)
+            if package is None:
+                fail_without_model(db, job_id)
+            else:
+                process(db, app.state.storage, package, job_id)
             done += 1
     return done
 
@@ -134,7 +157,10 @@ if __name__ == "__main__":
     from app.main import create_app
 
     application = create_app(Settings(inline_worker=False))
-    log.info("worker started, model %s", application.state.get_package().version)
+    try:
+        log.info("worker started, model %s", application.state.get_package().version)
+    except ModelPackageError as problem:
+        log.error("worker started without a model: %s", problem)
     try:
         run_forever(application, threading.Event())
     except KeyboardInterrupt:

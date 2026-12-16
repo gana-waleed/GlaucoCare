@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "model_unavailable",
+    "message": "No model is installed on this server."
+  },
+  "request_id": "req_01JD9Z6Q7K"
+}

@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: GlaucoCare API
-  version: 0.1.3
+  version: 0.1.4
   summary: Contract between the GlaucoCare backend and its client apps.
   description: |
-    Draft 0.1.3 of the API contract for the GlaucoCare graduation project
+    Draft 0.1.4 of the API contract for the GlaucoCare graduation project
     (AI-driven early glaucoma screening from fundus photographs).
 
     This file is the single source of truth for requests and responses.
@@ -69,6 +69,12 @@ paths:
               x-mock: model_current.json
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503":
+          description: "`model_unavailable`: no model is installed on this server."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_model_unavailable.json
 
   /dashboard:
     get:
@@ -938,6 +944,7 @@ components:
         - file_too_large
         - unsupported_image_type
         - rate_limited
+        - model_unavailable
         - internal_error
     Eye:
       type: string
@@ -1334,7 +1341,10 @@ components:
                 code: { type: string }
                 message: { type: string }
             - { type: "null" }
-          description: Filled when status is `failed`.
+          description: >-
+            Filled when status is `failed`. `code` is `worker_error` (the run broke), `worker_timeout`
+            (it did not finish), `consent_withdrawn` (consent ended while it waited) or `model_unavailable`
+            (no model is installed on the server).
         queued_at: { type: string, format: date-time }
         started_at: { type: [string, "null"], format: date-time }
         completed_at: { type: [string, "null"], format: date-time }

@@ -212,7 +212,7 @@ def audit(n, when, action, rtype, rid, actor=doctor, pid=P1, details=None):
 
 FILES = {
     # system
-    "health.json": {"status": "ok", "api_version": "0.1.3", "time": "2026-11-27T09:30:00Z"},
+    "health.json": {"status": "ok", "api_version": "0.1.4", "time": "2026-11-27T09:30:00Z"},
     "model_current.json": {**MODEL, "task": "referable_glaucoma_screening", "input_size": 320, "threshold": 0.5,
                            "abstain_band": {"low": 0.4, "high": 0.6}, "loaded_at": "2026-11-27T07:00:00Z"},
     "dashboard.json": {"patients_total": 3, "scans_today": 2, "analyses_in_progress": 0, "reports_pending_review": 2},
@@ -285,6 +285,7 @@ FILES = {
     "error_forbidden.json": err("forbidden", "Your role may not do this."),
     "error_consent_required.json": err("consent_required", "The patient has no consent in force for AI screening."),
     "error_not_found.json": err("not_found", "No such object."),
+    "error_model_unavailable.json": err("model_unavailable", "No model is installed on this server."),
     "error_email_taken.json": err("email_taken", "An account with this email already exists."),
     "error_invalid_link_code.json": err("invalid_link_code", "The link code is wrong, used or expired."),
     "error_already_linked.json": err("already_linked", "This account is already linked to a clinic record."),
