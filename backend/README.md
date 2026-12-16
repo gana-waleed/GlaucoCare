@@ -2,7 +2,7 @@
 
 The API of the GlaucoCare platform, in FastAPI. It implements the contract in [`docs/api-contracts/`](../docs/api-contracts/): 32 operations, REST over JSON.
 
-**Where it stands (15 December 2026).** Fundus only. A photograph can be uploaded, queued, checked for quality, analysed and explained with a heat map; a doctor reviews and signs the report; only then can the patient see it. 112 tests pass. What is not built is listed under [Not built yet](#not-built-yet).
+**Where it stands (16 December 2026).** Fundus only. A photograph can be uploaded, queued, checked for quality, analysed and explained with a heat map; a doctor reviews and signs the report; only then can the patient see it. 115 tests pass, on SQLite and on PostgreSQL. What is not built is listed under [Not built yet](#not-built-yet).
 
 **The model is a stand-in, not the project's model.** It is an EfficientNet-B0 used to prove the pipeline end to end. At its threshold it finds 47% of the glaucoma photographs in its own test set. Do not show its results as the project's results. It is replaced when the Fundus track delivers a model.
 
@@ -23,12 +23,12 @@ Then open http://localhost:8000/api/v1/docs. That page lists every route and let
 
 ### The model
 
-The model files (27 MB) are not kept in git. Without them the API starts and everything except the model works: accounts, patients, consent, reports, the audit log. Two things do not, and both are known gaps to fix: `GET /models/current` answers `500`, and an uploaded photograph is accepted (`202`) but its analysis stays `processing` and ends as `failed` (`worker_timeout`) after the retries, instead of failing at once with a clear reason. To analyse photographs, put a model package in `backend/models/` and name its folder in `GLAUCOCARE_MODEL_DIR`. A package is a folder with `classifier.onnx`, `localizer.onnx`, `head_weight.npy` and a `model.json` that carries the threshold, the calibration temperature, the abstain band and the quality limits. The server reads every number from `model.json`, never from the code.
+The model files (27 MB) are not kept in git. Without them the API starts and everything except the model works: accounts, patients, consent, reports, the audit log. The model does not: `GET /models/current` answers `503 model_unavailable`, and an uploaded photograph is accepted and kept but its analysis fails at once with `model_unavailable`; run it again once a model is installed. To analyse photographs, put a model package in `backend/models/` and name its folder in `GLAUCOCARE_MODEL_DIR`. A package is a folder with `classifier.onnx`, `localizer.onnx`, `head_weight.npy` and a `model.json` that carries the threshold, the calibration temperature, the abstain band and the quality limits. The server reads every number from `model.json`, never from the code.
 
 ## Check it
 
 ```
-python -m pytest                  112 tests
+python -m pytest                  115 tests
 ruff check .                      lint
 python tools/check_contract.py    the contract and its 60 sample files
 alembic check                     the models and the migrations agree
@@ -37,7 +37,9 @@ python tools/make_lock.py --check requirements.lock matches what is installed
 python scripts/smoke.py 8000      the main flow against a running server
 ```
 
-Thirteen of the tests need the model files, and three of those also need real fundus photographs (set `GLAUCOCARE_TEST_PHOTOS` to a folder that holds them; they are not in the repository because their licences do not allow copying). When either is absent those tests are skipped and say why; the other 99 always run.
+Thirteen of the tests need the model files, and three of those also need real fundus photographs (set `GLAUCOCARE_TEST_PHOTOS` to a folder that holds them; they are not in the repository because their licences do not allow copying). When either is absent those tests are skipped and say why; the other 102 always run.
+
+The tests use a new SQLite file each. To run them on PostgreSQL instead, set `GLAUCOCARE_TEST_DATABASE_URL`, for example `postgresql+psycopg://postgres@localhost:5432/postgres`. Everything in that database's `public` schema is deleted before each test, so give it a database made for testing. CI runs the tests both ways.
 
 The same checks run on GitHub for every push and pull request: `.github/workflows/backend-ci.yml`.
 
@@ -88,7 +90,7 @@ Compared with the implementation plan:
 
 | The plan | Here today |
 |---|---|
-| PostgreSQL | SQLite. The migration uses only types PostgreSQL has, but has not been run on PostgreSQL. |
+| PostgreSQL | SQLite on a developer's machine. In CI the migrations and all the tests also pass on PostgreSQL 16, but no PostgreSQL server is set up for development or deployment yet. |
 | MinIO for images | A local folder, behind one class (`app/services/storage.py`). |
 | Redis + Celery for the queue | The `analyses` table is the queue; the worker is a thread, or `python -m app.services.worker` as its own process. |
 | Each model as its own service | The model runs inside the backend's worker (`app/services/inference/`). It moves to `ai-services/fundus-service` when that service exists. |

@@ -19,7 +19,11 @@ from app.db.migrate import alembic_config, downgrade, upgrade
 from app.db.session import make_engine
 from app.main import create_app
 from app.models import Base, Organisation, User
-from conftest import PASSWORD, ROOT, ContractClient, empty_database
+from conftest import PASSWORD, ROOT, TEST_DATABASE_URL, ContractClient, empty_database
+
+
+def test_the_tests_run_on_the_database_they_were_pointed_at(app):
+    assert app.state.engine.dialect.name == ("postgresql" if TEST_DATABASE_URL else "sqlite")
 
 
 def test_migrations_build_exactly_the_tables_in_the_models(tmp_path):

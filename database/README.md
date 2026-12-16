@@ -27,5 +27,5 @@ Step 6 fails if a model was changed without a migration, if a migration cannot b
 ## Where it stands
 
 - **Done:** 10 tables, one migration (`0001`), the diagram, and tests that keep the three in agreement.
-- **Checked on SQLite only.** The migration uses only column types PostgreSQL also has, but it has not been run against a PostgreSQL server yet.
-- **Not started:** PostgreSQL itself, MinIO for the image files (they are in a local folder for now), Redis, the vector database, and the backup and recovery policy.
+- **Checked on SQLite and on PostgreSQL 16.** CI runs the migration up and down on both, compares the result with the models, and runs the whole test suite on both.
+- **Not started:** a PostgreSQL server for development and deployment (Docker Compose), MinIO for the image files (they are in a local folder for now), Redis, the vector database, and the backup and recovery policy.
