@@ -2,9 +2,9 @@
 client whose every response is checked against docs/api-contracts/openapi.yaml.
 
 The tests run on SQLite unless GLAUCOCARE_TEST_DATABASE_URL names another database, for example
-    postgresql+psycopg://postgres@localhost:5432/postgres
-Everything in that database's public schema is deleted before each test, so point it only at a
-database made for testing. CI runs the tests both ways.
+    postgresql+psycopg://postgres@localhost:5432/glaucocare_test
+Everything in that database's public schema is deleted before each test. To make that hard to do
+by accident, the database's name must end in "_test". CI runs the tests both ways.
 """
 import os
 import re
@@ -13,6 +13,7 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, ROOT)
@@ -89,8 +90,13 @@ def empty_database(tmp_path, name: str = "test.db") -> str:
     """The address of a database with nothing in it: a new SQLite file, or the test server wiped clean."""
     if TEST_DATABASE_URL is None:
         return f"sqlite:///{tmp_path / name}"
-    if not TEST_DATABASE_URL.startswith("postgresql"):
+    address = make_url(TEST_DATABASE_URL)
+    if not address.drivername.startswith("postgresql"):
         raise RuntimeError("GLAUCOCARE_TEST_DATABASE_URL must be a PostgreSQL address")
+    if not (address.database or "").endswith("_test"):
+        # The next lines delete everything in the database. Refuse one that does not say it is for tests.
+        raise RuntimeError("GLAUCOCARE_TEST_DATABASE_URL must name a database ending in _test; "
+                           f"{address.database!r} is not wiped")
     engine = create_engine(TEST_DATABASE_URL)
     with engine.begin() as connection:
         connection.execute(text("SET lock_timeout = '20s'"))        # fail, rather than hang, if a test left a connection open

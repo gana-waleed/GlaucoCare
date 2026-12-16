@@ -324,3 +324,29 @@ def test_without_a_model_an_analysis_fails_at_once_and_can_be_run_again(app, doc
     again = doctor.post(f"/scans/{body['scan']['id']}/analyses", expect=202).json()
     assert worker.run_pending(app) == 1
     assert doctor.get(f"/analyses/{again['id']}", expect=200).json()["status"] == "completed"
+
+
+def test_withdrawn_consent_is_the_reason_given_even_without_a_model(app, doctor, consented, no_model):
+    body = upload(doctor, consented["id"]).json()
+    doctor.post(f"/patients/{consented['id']}/consents", json={"type": "ai_screening", "granted": False, "method": "paper"},
+                expect=201)
+    worker.run_pending(app)
+    assert doctor.get(f"/analyses/{body['analysis']['id']}", expect=200).json()["error"]["code"] == "consent_withdrawn"
+
+
+def test_a_damaged_model_package_counts_as_no_model(app, doctor, consented, tmp_path):
+    folder = tmp_path / "damaged-model"
+    folder.mkdir()
+    (folder / "model.json").write_text("{ this is not JSON", encoding="utf-8")
+    app.state.get_package = lambda: worker.get_package(str(folder))
+    assert doctor.get("/models/current", expect=503).json()["error"]["code"] == "model_unavailable"
+    body = upload(doctor, consented["id"]).json()
+    assert worker.run_pending(app) == 1
+    assert doctor.get(f"/analyses/{body['analysis']['id']}", expect=200).json()["error"]["code"] == "model_unavailable"
+
+
+def test_a_worker_with_no_model_and_nothing_to_do_logs_nothing(app, no_model, caplog):
+    with caplog.at_level("INFO"):
+        assert worker.run_pending(app) == 0
+        assert worker.run_pending(app) == 0
+    assert [r for r in caplog.records if r.name == worker.log.name] == []

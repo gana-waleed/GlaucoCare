@@ -2,7 +2,7 @@
 
 The API of the GlaucoCare platform, in FastAPI. It implements the contract in [`docs/api-contracts/`](../docs/api-contracts/): 32 operations, REST over JSON.
 
-**Where it stands (16 December 2026).** Fundus only. A photograph can be uploaded, queued, checked for quality, analysed and explained with a heat map; a doctor reviews and signs the report; only then can the patient see it. 115 tests pass, on SQLite and on PostgreSQL. What is not built is listed under [Not built yet](#not-built-yet).
+**Where it stands (16 December 2026).** Fundus only. A photograph can be uploaded, queued, checked for quality, analysed and explained with a heat map; a doctor reviews and signs the report; only then can the patient see it. There are 118 tests. With the model files all of them run; in CI, where the model files are absent, 105 pass and 13 are skipped, on SQLite and again on PostgreSQL. What is not built is listed under [Not built yet](#not-built-yet).
 
 **The model is a stand-in, not the project's model.** It is an EfficientNet-B0 used to prove the pipeline end to end. At its threshold it finds 47% of the glaucoma photographs in its own test set. Do not show its results as the project's results. It is replaced when the Fundus track delivers a model.
 
@@ -28,7 +28,7 @@ The model files (27 MB) are not kept in git. Without them the API starts and eve
 ## Check it
 
 ```
-python -m pytest                  115 tests
+python -m pytest                  118 tests
 ruff check .                      lint
 python tools/check_contract.py    the contract and its 60 sample files
 alembic check                     the models and the migrations agree
@@ -37,9 +37,9 @@ python tools/make_lock.py --check requirements.lock matches what is installed
 python scripts/smoke.py 8000      the main flow against a running server
 ```
 
-Thirteen of the tests need the model files, and three of those also need real fundus photographs (set `GLAUCOCARE_TEST_PHOTOS` to a folder that holds them; they are not in the repository because their licences do not allow copying). When either is absent those tests are skipped and say why; the other 102 always run.
+Thirteen of the tests need the model files, and three of those also need real fundus photographs (set `GLAUCOCARE_TEST_PHOTOS` to a folder that holds them; they are not in the repository because their licences do not allow copying). When either is absent those tests are skipped and say why; the other 105 always run.
 
-The tests use a new SQLite file each. To run them on PostgreSQL instead, set `GLAUCOCARE_TEST_DATABASE_URL`, for example `postgresql+psycopg://postgres@localhost:5432/postgres`. Everything in that database's `public` schema is deleted before each test, so give it a database made for testing. CI runs the tests both ways.
+The tests use a new SQLite file each. To run them on PostgreSQL instead, set `GLAUCOCARE_TEST_DATABASE_URL`, for example `postgresql+psycopg://postgres@localhost:5432/glaucocare_test`. Everything in that database's `public` schema is deleted before each test, so its name must end in `_test` or the tests refuse to start. CI runs the tests both ways.
 
 The same checks run on GitHub for every push and pull request: `.github/workflows/backend-ci.yml`.
 
@@ -99,4 +99,4 @@ Compared with the implementation plan:
 | MFA, rate limiting with slowapi, Vault | The attempt limiter is in memory; secrets come from `.env`. |
 | OCT, fusion, segmentation, RAG, agents | Nothing: these are other tracks, and the API has no routes for them yet. |
 
-Other limits: no password reset, no email verification, cup-to-disc ratio is always `null` (no segmentation model), the abstain band is a placeholder, and the heat maps have not been reviewed by a clinician.
+Other limits: audit entries written by two processes in the same microsecond come back in an arbitrary order (within one process the order is kept), no password reset, no email verification, cup-to-disc ratio is always `null` (no segmentation model), the abstain band is a placeholder, and the heat maps have not been reviewed by a clinician.

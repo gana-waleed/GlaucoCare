@@ -14,7 +14,8 @@ _last: datetime | None = None
 def next_instant() -> datetime:
     """The time of an entry. Two entries written by this process never share one, so the log keeps
     the order things happened in even when the clock has not moved between them (it ticks coarsely
-    on Windows)."""
+    on Windows). Two processes, such as the API and a separate worker, can still write in the same
+    microsecond; those two entries then come back in a fixed but arbitrary order."""
     global _last
     with _lock:
         now = utcnow()
