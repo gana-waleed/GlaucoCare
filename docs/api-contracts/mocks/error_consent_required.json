@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "consent_required",
+    "message": "The patient has no consent in force for AI screening."
+  },
+  "request_id": "req_01JD9Z6Q7K"
+}

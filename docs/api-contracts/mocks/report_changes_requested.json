@@ -1,0 +1,22 @@
+{
+  "id": "663fdc9d-29c0-51ca-adc9-b91160d23d7b",
+  "patient_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+  "patient_name": "Omar Fathy",
+  "scan_id": "413c8873-85f5-510d-8c2d-f31dbf99f044",
+  "eye": "right",
+  "captured_at": "2026-11-27T09:30:00Z",
+  "analysis_id": "2949f76c-99ac-5b0a-a9da-fe8dd827d147",
+  "analysis_outcome": "screened",
+  "status": "changes_requested",
+  "version": 1,
+  "draft_text": "AI screening flagged this photograph for referral (possible glaucoma) (calibrated probability 0.87, threshold 0.50). Image quality score 0.91. Model efficientnet_b0 0.1.0-placeholder. This is a screening suggestion, not a diagnosis, and needs clinician review.",
+  "clinician_assessment": null,
+  "recommendation": null,
+  "clinician_notes": null,
+  "decision_comment": "Image is off-centre. Please retake and run the analysis again.",
+  "signed_by": null,
+  "signed_by_name": null,
+  "signed_at": null,
+  "created_at": "2026-11-27T09:30:12Z",
+  "updated_at": "2026-11-27T09:30:12Z"
+}

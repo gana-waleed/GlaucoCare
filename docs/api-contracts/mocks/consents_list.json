@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "id": "eb3c09a5-e86b-51a7-aabe-3ca766723071",
+      "patient_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+      "type": "ai_screening",
+      "granted": true,
+      "method": "paper",
+      "note": "Signed form kept in the patient's file.",
+      "recorded_by": "baf4ed10-6b29-5907-8960-80fd9d47311e",
+      "recorded_at": "2026-11-20T09:45:00Z"
+    }
+  ]
+}

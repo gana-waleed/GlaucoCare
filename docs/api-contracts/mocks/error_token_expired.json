@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "token_expired",
+    "message": "The access token has expired. Call /auth/refresh."
+  },
+  "request_id": "req_01JD9Z6Q7K"
+}

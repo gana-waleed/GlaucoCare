@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "report_incomplete",
+    "message": "Set clinician_assessment and recommendation before approving."
+  },
+  "request_id": "req_01JD9Z6Q7K"
+}

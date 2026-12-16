@@ -1,0 +1,28 @@
+{
+  "id": "2949f76c-99ac-5b0a-a9da-fe8dd827d147",
+  "scan_id": "413c8873-85f5-510d-8c2d-f31dbf99f044",
+  "status": "completed",
+  "outcome": "abstained",
+  "model": {
+    "name": "efficientnet_b0",
+    "version": "0.1.0-placeholder"
+  },
+  "quality": {
+    "gradable": true,
+    "score": 0.64,
+    "flags": []
+  },
+  "result": {
+    "prediction": "referable",
+    "probability": 0.53,
+    "threshold": 0.5,
+    "heatmap_url": "https://storage.example.com/glaucocare/heatmaps/2949f76c-99ac-5b0a-a9da-fe8dd827d147.png?token=example",
+    "heatmap_url_expires_at": "2026-11-27T10:30:00Z",
+    "cup_to_disc_ratio": null
+  },
+  "abstain_reason": "low_confidence",
+  "error": null,
+  "queued_at": "2026-11-27T09:30:05Z",
+  "started_at": "2026-11-27T09:30:07Z",
+  "completed_at": "2026-11-27T09:30:12Z"
+}

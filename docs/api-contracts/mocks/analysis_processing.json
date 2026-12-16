@@ -1,0 +1,17 @@
+{
+  "id": "2949f76c-99ac-5b0a-a9da-fe8dd827d147",
+  "scan_id": "413c8873-85f5-510d-8c2d-f31dbf99f044",
+  "status": "processing",
+  "outcome": null,
+  "model": {
+    "name": "efficientnet_b0",
+    "version": "0.1.0-placeholder"
+  },
+  "quality": null,
+  "result": null,
+  "abstain_reason": null,
+  "error": null,
+  "queued_at": "2026-11-27T09:30:05Z",
+  "started_at": "2026-11-27T09:30:07Z",
+  "completed_at": null
+}

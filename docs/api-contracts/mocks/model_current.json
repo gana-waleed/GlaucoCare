@@ -1,0 +1,12 @@
+{
+  "name": "efficientnet_b0",
+  "version": "0.1.0-placeholder",
+  "task": "referable_glaucoma_screening",
+  "input_size": 320,
+  "threshold": 0.5,
+  "abstain_band": {
+    "low": 0.4,
+    "high": 0.6
+  },
+  "loaded_at": "2026-11-27T07:00:00Z"
+}

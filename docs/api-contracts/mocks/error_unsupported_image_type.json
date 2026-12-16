@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unsupported_image_type",
+    "message": "Upload a JPEG or PNG image."
+  },
+  "request_id": "req_01JD9Z6Q7K"
+}

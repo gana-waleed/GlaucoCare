@@ -1,0 +1,43 @@
+{
+  "scan": {
+    "id": "413c8873-85f5-510d-8c2d-f31dbf99f044",
+    "patient_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+    "eye": "right",
+    "captured_at": "2026-11-27T09:30:00Z",
+    "uploaded_by": "baf4ed10-6b29-5907-8960-80fd9d47311e",
+    "uploaded_at": "2026-11-27T09:30:05Z",
+    "image_url": "https://storage.example.com/glaucocare/scans/413c8873-85f5-510d-8c2d-f31dbf99f044.jpg?token=example",
+    "image_url_expires_at": "2026-11-27T10:30:00Z",
+    "width": 2576,
+    "height": 1934,
+    "latest_analysis": {
+      "id": "2949f76c-99ac-5b0a-a9da-fe8dd827d147",
+      "scan_id": "413c8873-85f5-510d-8c2d-f31dbf99f044",
+      "status": "queued",
+      "outcome": null,
+      "model": null,
+      "quality": null,
+      "result": null,
+      "abstain_reason": null,
+      "error": null,
+      "queued_at": "2026-11-27T09:30:05Z",
+      "started_at": null,
+      "completed_at": null
+    },
+    "report": null
+  },
+  "analysis": {
+    "id": "2949f76c-99ac-5b0a-a9da-fe8dd827d147",
+    "scan_id": "413c8873-85f5-510d-8c2d-f31dbf99f044",
+    "status": "queued",
+    "outcome": null,
+    "model": null,
+    "quality": null,
+    "result": null,
+    "abstain_reason": null,
+    "error": null,
+    "queued_at": "2026-11-27T09:30:05Z",
+    "started_at": null,
+    "completed_at": null
+  }
+}

@@ -1,0 +1,36 @@
+"""The database tables. Import them from here: `from app.models import User`."""
+from app.models.tables import (
+    ID,
+    Analysis,
+    AuditLog,
+    Base,
+    Consent,
+    LinkCode,
+    Organisation,
+    Patient,
+    RefreshToken,
+    Report,
+    Scan,
+    User,
+    as_utc,
+    new_id,
+    utcnow,
+)
+
+__all__ = [
+    "Analysis",
+    "AuditLog",
+    "Base",
+    "Consent",
+    "ID",
+    "LinkCode",
+    "Organisation",
+    "Patient",
+    "RefreshToken",
+    "Report",
+    "Scan",
+    "User",
+    "as_utc",
+    "new_id",
+    "utcnow",
+]

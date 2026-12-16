@@ -1,0 +1,22 @@
+# GlaucoCare backend. Exact versions that were installed and tested are in requirements.lock.
+fastapi>=0.115
+uvicorn>=0.30
+sqlalchemy>=2.0
+alembic>=1.13
+pydantic-settings>=2.4
+email-validator>=2.2
+pyjwt>=2.9
+argon2-cffi>=23.1
+python-multipart>=0.0.9
+pyyaml>=6.0
+
+# the worker that runs the model (moves out when ai-services/fundus-service exists)
+numpy>=2.0
+onnxruntime>=1.20
+opencv-python-headless>=4.10
+pillow>=10.4
+
+# tests and checks
+pytest>=8.3
+httpx>=0.27
+ruff>=0.6

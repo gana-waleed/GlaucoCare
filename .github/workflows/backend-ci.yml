@@ -1,0 +1,60 @@
+# Checks the backend on every push and pull request that touches it.
+# Each step is a command you can also run yourself from the backend/ folder.
+name: Backend CI
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - "docs/api-contracts/**"
+      - "database/erd/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "docs/api-contracts/**"
+      - "database/erd/**"
+      - ".github/workflows/backend-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.lock
+
+      # Wheels only, and each file must match the SHA-256 recorded in requirements.lock.
+      - name: Install the exact files that were tested
+        run: "pip install --only-binary :all: --require-hashes -r requirements.lock"
+
+      - name: Lint
+        run: ruff check .
+
+      - name: The API contract and its sample files agree
+        run: python tools/check_contract.py
+
+      - name: The migrations build the tables the models describe
+        env:
+          GLAUCOCARE_DATABASE_URL: sqlite:///./ci.db
+        run: |
+          alembic upgrade head
+          alembic check
+
+      - name: The ERD in database/erd is up to date
+        run: python tools/make_erd.py --check
+
+      # The model files are not kept in git, so the tests that run a real analysis are skipped here
+      # and say so (-rs prints the reason). Everything else runs, including every route as every role.
+      - name: Tests
+        run: python -m pytest -rs

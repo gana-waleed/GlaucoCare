@@ -1,0 +1,29 @@
+{
+  "items": [
+    {
+      "id": "663fdc9d-29c0-51ca-adc9-b91160d23d7b",
+      "eye": "right",
+      "captured_at": "2026-11-27T09:30:00Z",
+      "signed_at": "2026-11-27T09:41:30Z",
+      "doctor_name": "Dr. Salma Hassan",
+      "organisation_name": "Demo Eye Clinic",
+      "screening_result": "referral_advised",
+      "recommendation": "refer_to_specialist",
+      "clinician_notes": "Enlarged cup with inferior rim thinning. Refer for OCT and visual field testing."
+    },
+    {
+      "id": "dc48d16d-793e-5b43-b20f-8fac0b52ae4b",
+      "eye": "right",
+      "captured_at": "2026-05-18T10:02:00Z",
+      "signed_at": "2026-05-18T10:20:00Z",
+      "doctor_name": "Dr. Salma Hassan",
+      "organisation_name": "Demo Eye Clinic",
+      "screening_result": "inconclusive",
+      "recommendation": "repeat_imaging",
+      "clinician_notes": "Suspicious disc. Repeat imaging in six months."
+    }
+  ],
+  "page": 1,
+  "page_size": 20,
+  "total": 2
+}

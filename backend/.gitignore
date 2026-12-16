@@ -1,0 +1,16 @@
+# local environment and secrets
+.venv/
+.env
+
+# the development database, uploaded images and demo sign-in details
+/data/
+
+# model files are large and are not kept in git (see README.md, "The model")
+/models/
+
+# Python and tool caches
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.tmp/

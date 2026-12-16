@@ -1,0 +1,17 @@
+# Lint rules for the backend. Run from backend/:  ruff check .
+target-version = "py312"
+line-length = 150
+
+[lint]
+# E, W: style errors. F: unused or undefined names. I: import order.
+select = ["E", "W", "F", "I"]
+
+[lint.per-file-ignores]
+"alembic/versions/*.py" = ["E501", "W291"]   # generated files, kept as Alembic wrote them
+"scripts/*.py" = ["E402"]                    # they set the working folder before importing the app
+"tools/*.py" = ["E402"]
+"tests/*.py" = ["E402", "F811"]                # F811: a pytest fixture imported from another test file, then used as an argument
+
+[lint.isort]
+known-first-party = ["app", "conftest", "contractlib"]
+known-third-party = ["alembic"]              # the library, not the backend/alembic folder next to it

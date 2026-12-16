@@ -1,0 +1,142 @@
+{
+  "items": [
+    {
+      "id": "e1ef6434-1682-5966-a414-9014d7b15fd6",
+      "patient_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+      "eye": "left",
+      "captured_at": "2026-11-27T09:32:00Z",
+      "uploaded_by": "baf4ed10-6b29-5907-8960-80fd9d47311e",
+      "uploaded_at": "2026-11-27T09:32:05Z",
+      "image_url": "https://storage.example.com/glaucocare/scans/e1ef6434-1682-5966-a414-9014d7b15fd6.jpg?token=example",
+      "image_url_expires_at": "2026-11-27T10:30:00Z",
+      "width": 2576,
+      "height": 1934,
+      "latest_analysis": {
+        "id": "34b1a2c9-d3eb-51c2-9144-bae7c1070ab2",
+        "scan_id": "e1ef6434-1682-5966-a414-9014d7b15fd6",
+        "status": "completed",
+        "outcome": "screened",
+        "model": {
+          "name": "efficientnet_b0",
+          "version": "0.1.0-placeholder"
+        },
+        "quality": {
+          "gradable": true,
+          "score": 0.88,
+          "flags": []
+        },
+        "result": {
+          "prediction": "non_referable",
+          "probability": 0.12,
+          "threshold": 0.5,
+          "heatmap_url": "https://storage.example.com/glaucocare/heatmaps/34b1a2c9-d3eb-51c2-9144-bae7c1070ab2.png?token=example",
+          "heatmap_url_expires_at": "2026-11-27T10:30:00Z",
+          "cup_to_disc_ratio": null
+        },
+        "abstain_reason": null,
+        "error": null,
+        "queued_at": "2026-11-27T09:32:00Z",
+        "started_at": "2026-11-27T09:32:02Z",
+        "completed_at": "2026-11-27T09:32:07Z"
+      },
+      "report": {
+        "id": "fbf38c20-7840-53df-8537-f1d700138f95",
+        "status": "draft",
+        "signed_at": null
+      }
+    },
+    {
+      "id": "413c8873-85f5-510d-8c2d-f31dbf99f044",
+      "patient_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+      "eye": "right",
+      "captured_at": "2026-11-27T09:30:00Z",
+      "uploaded_by": "baf4ed10-6b29-5907-8960-80fd9d47311e",
+      "uploaded_at": "2026-11-27T09:30:05Z",
+      "image_url": "https://storage.example.com/glaucocare/scans/413c8873-85f5-510d-8c2d-f31dbf99f044.jpg?token=example",
+      "image_url_expires_at": "2026-11-27T10:30:00Z",
+      "width": 2576,
+      "height": 1934,
+      "latest_analysis": {
+        "id": "2949f76c-99ac-5b0a-a9da-fe8dd827d147",
+        "scan_id": "413c8873-85f5-510d-8c2d-f31dbf99f044",
+        "status": "completed",
+        "outcome": "screened",
+        "model": {
+          "name": "efficientnet_b0",
+          "version": "0.1.0-placeholder"
+        },
+        "quality": {
+          "gradable": true,
+          "score": 0.91,
+          "flags": []
+        },
+        "result": {
+          "prediction": "referable",
+          "probability": 0.87,
+          "threshold": 0.5,
+          "heatmap_url": "https://storage.example.com/glaucocare/heatmaps/2949f76c-99ac-5b0a-a9da-fe8dd827d147.png?token=example",
+          "heatmap_url_expires_at": "2026-11-27T10:30:00Z",
+          "cup_to_disc_ratio": null
+        },
+        "abstain_reason": null,
+        "error": null,
+        "queued_at": "2026-11-27T09:30:05Z",
+        "started_at": "2026-11-27T09:30:07Z",
+        "completed_at": "2026-11-27T09:30:12Z"
+      },
+      "report": {
+        "id": "663fdc9d-29c0-51ca-adc9-b91160d23d7b",
+        "status": "draft",
+        "signed_at": null
+      }
+    },
+    {
+      "id": "8b3e0286-e650-55ab-91b3-7b602dd2b18e",
+      "patient_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+      "eye": "right",
+      "captured_at": "2026-05-18T10:02:00Z",
+      "uploaded_by": "baf4ed10-6b29-5907-8960-80fd9d47311e",
+      "uploaded_at": "2026-05-18T10:02:05Z",
+      "image_url": "https://storage.example.com/glaucocare/scans/8b3e0286-e650-55ab-91b3-7b602dd2b18e.jpg?token=example",
+      "image_url_expires_at": "2026-11-27T10:30:00Z",
+      "width": 2576,
+      "height": 1934,
+      "latest_analysis": {
+        "id": "80faa7ca-a5b0-5ffa-b0e9-cffe6514d422",
+        "scan_id": "8b3e0286-e650-55ab-91b3-7b602dd2b18e",
+        "status": "completed",
+        "outcome": "screened",
+        "model": {
+          "name": "efficientnet_b0",
+          "version": "0.1.0-placeholder"
+        },
+        "quality": {
+          "gradable": true,
+          "score": 0.83,
+          "flags": []
+        },
+        "result": {
+          "prediction": "referable",
+          "probability": 0.71,
+          "threshold": 0.5,
+          "heatmap_url": "https://storage.example.com/glaucocare/heatmaps/80faa7ca-a5b0-5ffa-b0e9-cffe6514d422.png?token=example",
+          "heatmap_url_expires_at": "2026-11-27T10:30:00Z",
+          "cup_to_disc_ratio": null
+        },
+        "abstain_reason": null,
+        "error": null,
+        "queued_at": "2026-05-18T10:02:00Z",
+        "started_at": "2026-05-18T10:02:03Z",
+        "completed_at": "2026-05-18T10:02:09Z"
+      },
+      "report": {
+        "id": "dc48d16d-793e-5b43-b20f-8fac0b52ae4b",
+        "status": "signed",
+        "signed_at": "2026-05-18T10:20:00Z"
+      }
+    }
+  ],
+  "page": 1,
+  "page_size": 20,
+  "total": 3
+}

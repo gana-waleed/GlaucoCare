@@ -1,0 +1,13 @@
+{
+  "error": {
+    "code": "validation_error",
+    "message": "The request body is not valid.",
+    "details": [
+      {
+        "field": "date_of_birth",
+        "issue": "must be a date in the form YYYY-MM-DD"
+      }
+    ]
+  },
+  "request_id": "req_01JD9Z6Q7K"
+}

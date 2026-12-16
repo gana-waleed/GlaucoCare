@@ -1,0 +1,71 @@
+{
+  "items": [
+    {
+      "id": "04d29f26-487c-5105-a5cf-dc645d60d6f4",
+      "occurred_at": "2026-11-27T09:41:30Z",
+      "actor_id": "baf4ed10-6b29-5907-8960-80fd9d47311e",
+      "actor_name": "Dr. Salma Hassan",
+      "actor_role": "doctor",
+      "action": "report.approve",
+      "resource_type": "report",
+      "resource_id": "663fdc9d-29c0-51ca-adc9-b91160d23d7b",
+      "patient_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+      "details": {}
+    },
+    {
+      "id": "038de0b2-dbb2-53c5-9081-a7ba9b806c41",
+      "occurred_at": "2026-11-27T09:40:10Z",
+      "actor_id": "baf4ed10-6b29-5907-8960-80fd9d47311e",
+      "actor_name": "Dr. Salma Hassan",
+      "actor_role": "doctor",
+      "action": "report.update",
+      "resource_type": "report",
+      "resource_id": "663fdc9d-29c0-51ca-adc9-b91160d23d7b",
+      "patient_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+      "details": {}
+    },
+    {
+      "id": "b012db24-d448-587c-a555-bb83d61a27e5",
+      "occurred_at": "2026-11-27T09:30:12Z",
+      "actor_id": "baf4ed10-6b29-5907-8960-80fd9d47311e",
+      "actor_name": "Dr. Salma Hassan",
+      "actor_role": "doctor",
+      "action": "analysis.run",
+      "resource_type": "analysis",
+      "resource_id": "2949f76c-99ac-5b0a-a9da-fe8dd827d147",
+      "patient_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+      "details": {
+        "model_version": "0.1.0-placeholder"
+      }
+    },
+    {
+      "id": "96c8fa84-55e1-5aa1-84c3-78f0ecd383cc",
+      "occurred_at": "2026-11-27T09:30:05Z",
+      "actor_id": "baf4ed10-6b29-5907-8960-80fd9d47311e",
+      "actor_name": "Dr. Salma Hassan",
+      "actor_role": "doctor",
+      "action": "scan.upload",
+      "resource_type": "scan",
+      "resource_id": "413c8873-85f5-510d-8c2d-f31dbf99f044",
+      "patient_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+      "details": {
+        "eye": "right"
+      }
+    },
+    {
+      "id": "db394b9b-68e1-5c54-9434-057a844d0ef6",
+      "occurred_at": "2026-11-27T09:29:40Z",
+      "actor_id": "baf4ed10-6b29-5907-8960-80fd9d47311e",
+      "actor_name": "Dr. Salma Hassan",
+      "actor_role": "doctor",
+      "action": "patient.read",
+      "resource_type": "patient",
+      "resource_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+      "patient_id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+      "details": {}
+    }
+  ],
+  "page": 1,
+  "page_size": 20,
+  "total": 5
+}

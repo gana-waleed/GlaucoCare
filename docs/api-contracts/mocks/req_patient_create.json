@@ -1,0 +1,13 @@
+{
+  "full_name": "Omar Fathy",
+  "date_of_birth": "1968-03-14",
+  "sex": "male",
+  "phone": "+20 100 000 0002",
+  "email": "omar.fathy@example.com",
+  "medical_record_number": "MRN-000123",
+  "risk_factors": {
+    "family_history_glaucoma": true,
+    "diabetes": false,
+    "hypertension": true
+  }
+}

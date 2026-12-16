@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "id": "c0aa4540-37d0-5097-99e8-b60f9020eabf",
+      "organisation_id": "f08bc745-c7a7-5d07-9198-01699b3f4f80",
+      "user_id": "7420ae67-33fe-5e70-968c-163c32462cd3",
+      "full_name": "Omar Fathy",
+      "date_of_birth": "1968-03-14",
+      "sex": "male",
+      "phone": "+20 100 000 0002",
+      "email": "omar.fathy@example.com",
+      "medical_record_number": "MRN-000123",
+      "risk_factors": {
+        "family_history_glaucoma": true,
+        "diabetes": false,
+        "hypertension": true,
+        "high_myopia": null
+      },
+      "has_active_consent": true,
+      "last_scan_at": "2026-11-27T09:30:00Z",
+      "created_at": "2026-11-20T09:40:00Z",
+      "updated_at": "2026-11-27T09:30:05Z"
+    },
+    {
+      "id": "8bbdfa8b-d0c3-5f0d-9e97-1f47c60b3958",
+      "organisation_id": "f08bc745-c7a7-5d07-9198-01699b3f4f80",
+      "user_id": null,
+      "full_name": "Mona Adel",
+      "date_of_birth": "1975-09-02",
+      "sex": "female",
+      "phone": null,
+      "email": null,
+      "medical_record_number": "MRN-000124",
+      "risk_factors": {
+        "family_history_glaucoma": null,
+        "diabetes": null,
+        "hypertension": null,
+        "high_myopia": null
+      },
+      "has_active_consent": true,
+      "last_scan_at": "2026-11-25T11:10:00Z",
+      "created_at": "2026-11-20T09:40:00Z",
+      "updated_at": "2026-11-27T09:30:05Z"
+    },
+    {
+      "id": "edccafd4-ad2a-5fc8-90e1-91323c8f63a3",
+      "organisation_id": "f08bc745-c7a7-5d07-9198-01699b3f4f80",
+      "user_id": null,
+      "full_name": "Karim Nabil",
+      "date_of_birth": "1990-01-21",
+      "sex": "male",
+      "phone": null,
+      "email": null,
+      "medical_record_number": null,
+      "risk_factors": {
+        "family_history_glaucoma": null,
+        "diabetes": null,
+        "hypertension": null,
+        "high_myopia": null
+      },
+      "has_active_consent": false,
+      "last_scan_at": null,
+      "created_at": "2026-11-20T09:40:00Z",
+      "updated_at": "2026-11-27T09:30:05Z"
+    }
+  ],
+  "page": 1,
+  "page_size": 20,
+  "total": 3
+}

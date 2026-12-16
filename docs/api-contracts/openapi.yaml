@@ -1,0 +1,1512 @@
+openapi: 3.1.0
+info:
+  title: GlaucoCare API
+  version: 0.1.3
+  summary: Contract between the GlaucoCare backend and its client apps.
+  description: |
+    Draft 0.1.3 of the API contract for the GlaucoCare graduation project
+    (AI-driven early glaucoma screening from fundus photographs).
+
+    This file is the single source of truth for requests and responses.
+    Read `API_CONTRACT.md` next to it for the flows, the role rules and the
+    open assumptions (marked A1 to A7) that the team still has to confirm.
+
+    Conventions
+    - Base path: `/api/v1`. All bodies are JSON (UTF-8) except the image upload.
+    - IDs are UUID strings. Timestamps are ISO 8601 in UTC, for example `2026-11-27T09:30:00Z`.
+    - Every request except `/health`, `/auth/register`, `/auth/login` and `/auth/refresh`
+      needs the header `Authorization: Bearer <access_token>`.
+    - Lists are paginated with `page` (from 1) and `page_size` (default 20, max 100).
+    - Every error uses the `Error` schema. Switch on `error.code`, never on the message text.
+    - Any call can answer `422 validation_error` (a bad value in the path or the query),
+      `413 request_too_large` (a body over 256 KB; the image upload has its own 15 MB limit),
+      `429 rate_limited` or `500 internal_error`, also where the operation does not list them.
+    - Image links (`image_url`, `heatmap_url`) are short-lived signed links. When the
+      matching `*_expires_at` has passed, fetch the parent object again for a new link.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local development
+tags:
+  - name: System
+  - name: Auth
+  - name: Users
+  - name: Patients
+  - name: Consent
+  - name: Scans
+  - name: Analyses
+  - name: Reports
+  - name: Audit
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Liveness check
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: The API is up.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              x-mock: health.json
+
+  /models/current:
+    get:
+      tags: [System]
+      summary: The model version that new analyses will use
+      operationId: getCurrentModel
+      x-roles: [doctor, admin]
+      responses:
+        "200":
+          description: Model information.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelInfo" }
+              x-mock: model_current.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /dashboard:
+    get:
+      tags: [System]
+      summary: Counters for the doctor home screen
+      operationId: getDashboard
+      x-roles: [doctor, admin]
+      responses:
+        "200":
+          description: Counters scoped to the caller's organisation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+              x-mock: dashboard.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Create a patient account
+      description: |
+        Self-registration always creates a `patient` user (assumption A4).
+        Doctor and admin accounts are created by an admin with `POST /users`.
+        A new account is not linked to any clinic record: `user.patient_id`
+        is null until the patient enters a link code with `POST /me/link`.
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+            x-mock: req_register.json
+      responses:
+        "201":
+          description: Account created and signed in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+              x-mock: auth_register_patient.json
+        "409":
+          description: "`email_taken`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_email_taken.json
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in with email and password
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+            x-mock: req_login.json
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+              x-mock: auth_login_doctor.json
+        "401":
+          description: "`invalid_credentials`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_invalid_credentials.json
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Exchange a refresh token for a new token pair
+      description: The old refresh token stops working once it has been used.
+      operationId: refreshToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+            x-mock: req_refresh.json
+      responses:
+        "200":
+          description: New token pair.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+              x-mock: auth_login_doctor.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Sign out and revoke the refresh token
+      operationId: logout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+            x-mock: req_refresh.json
+      responses:
+        "204": { description: Signed out. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /me:
+    get:
+      tags: [Users]
+      summary: The signed-in user
+      operationId: getMe
+      responses:
+        "200":
+          description: Current user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+              x-mock: me_doctor.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    patch:
+      tags: [Users]
+      summary: Update the signed-in user's name or phone
+      operationId: updateMe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeUpdate" }
+            x-mock: req_me_update.json
+      responses:
+        "200":
+          description: Updated user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+              x-mock: me_doctor.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /me/reports:
+    get:
+      tags: [Reports]
+      summary: The signed-in patient's own signed reports
+      description: |
+        Only reports with status `signed` are returned. A patient never sees a
+        draft, a probability or a heat map (see section 4 of API_CONTRACT.md).
+      operationId: listMyReports
+      x-roles: [patient]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Signed reports, newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatientReportPage" }
+              x-mock: me_reports.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /me/password:
+    post:
+      tags: [Users]
+      summary: Change the signed-in user's own password
+      description: |
+        Every other session of the account is signed out, and the answer is a
+        fresh token pair for this one: replace the stored tokens with it.
+
+        A staff account created by an admin starts with `must_change_password: true`.
+        Until this call succeeds, every other call except `GET /me`, `PATCH /me`,
+        `/auth/refresh` and `/auth/logout` answers `403 password_change_required`.
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordChange" }
+            x-mock: req_password_change.json
+      responses:
+        "200":
+          description: Password changed; new token pair.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+              x-mock: auth_login_doctor.json
+        "401":
+          description: "`invalid_credentials` when `current_password` is wrong; otherwise as for any call."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_invalid_credentials.json
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /me/link:
+    post:
+      tags: [Users]
+      summary: Link the signed-in patient account to a clinic record with a one-time code
+      description: |
+        The clinic creates the code with `POST /patients/{patient_id}/link-code`
+        and hands it to the patient in person. A code works once and expires
+        after 24 hours. After five wrong codes the account must wait (`429`).
+      operationId: linkMe
+      x-roles: [patient]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LinkRequest" }
+            x-mock: req_me_link.json
+      responses:
+        "200":
+          description: The user, now with `patient_id` set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+              x-mock: me_patient.json
+        "400":
+          description: "`invalid_link_code`: wrong, used or expired."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_invalid_link_code.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`already_linked`: this account already has a clinic record."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_already_linked.json
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /organisation:
+    get:
+      tags: [Users]
+      summary: The clinic or hospital the signed-in staff member belongs to
+      operationId: getOrganisation
+      x-roles: [doctor, admin]
+      responses:
+        "200":
+          description: Organisation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Organisation" }
+              x-mock: organisation.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /users:
+    get:
+      tags: [Users]
+      summary: List staff accounts in the caller's organisation
+      operationId: listUsers
+      x-roles: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Staff accounts.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserPage" }
+              x-mock: users_list.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Users]
+      summary: Create a doctor or admin account in the caller's organisation
+      operationId: createUser
+      x-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UserCreate" }
+            x-mock: req_user_create.json
+      responses:
+        "201":
+          description: Account created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+              x-mock: me_doctor.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`email_taken`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_email_taken.json
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /patients:
+    get:
+      tags: [Patients]
+      summary: List patients of the caller's organisation
+      operationId: listPatients
+      x-roles: [doctor, admin]
+      parameters:
+        - name: search
+          in: query
+          description: Matches the start of the name, the phone or the medical record number.
+          schema: { type: string }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Patients, most recently updated first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatientPage" }
+              x-mock: patients_list.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Patients]
+      summary: Add a patient to the caller's organisation
+      operationId: createPatient
+      x-roles: [doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatientCreate" }
+            x-mock: req_patient_create.json
+      responses:
+        "201":
+          description: Patient created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+              x-mock: patient.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /patients/{patient_id}:
+    parameters:
+      - $ref: "#/components/parameters/PatientId"
+    get:
+      tags: [Patients]
+      summary: One patient
+      operationId: getPatient
+      x-roles: [doctor, admin]
+      responses:
+        "200":
+          description: Patient.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+              x-mock: patient.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Patients]
+      summary: Update a patient's details
+      operationId: updatePatient
+      x-roles: [doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatientUpdate" }
+            x-mock: req_patient_update.json
+      responses:
+        "200":
+          description: Updated patient.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+              x-mock: patient.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /patients/{patient_id}/link-code:
+    parameters:
+      - $ref: "#/components/parameters/PatientId"
+    post:
+      tags: [Patients]
+      summary: Create a one-time code that links this record to the patient's own account
+      description: |
+        Show the code to the patient once; it cannot be read again. Creating a
+        new code cancels the previous unused one.
+      operationId: createLinkCode
+      x-roles: [doctor, admin]
+      responses:
+        "201":
+          description: Code created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LinkCode" }
+              x-mock: link_code.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`already_linked`: the record already has an account."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_already_linked.json
+
+  /patients/{patient_id}/consents:
+    parameters:
+      - $ref: "#/components/parameters/PatientId"
+    get:
+      tags: [Consent]
+      summary: Consent history of a patient
+      operationId: listConsents
+      x-roles: [doctor, admin]
+      responses:
+        "200":
+          description: Consent records, newest first. The newest one is the one in force.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsentList" }
+              x-mock: consents_list.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Consent]
+      summary: Record that a patient gave or withdrew consent
+      description: |
+        Consent records are never edited or deleted. Withdrawing consent is a
+        new record with `granted: false`. Uploading a scan needs the newest
+        record to have `granted: true`.
+      operationId: recordConsent
+      x-roles: [doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConsentCreate" }
+            x-mock: req_consent_create.json
+      responses:
+        "201":
+          description: Consent recorded.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Consent" }
+              x-mock: consent.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /patients/{patient_id}/scans:
+    parameters:
+      - $ref: "#/components/parameters/PatientId"
+    get:
+      tags: [Scans]
+      summary: Scan history of a patient
+      description: Use `eye` to draw the follow-up timeline of one eye.
+      operationId: listScans
+      x-roles: [doctor, admin]
+      parameters:
+        - name: eye
+          in: query
+          schema: { $ref: "#/components/schemas/Eye" }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Scans, newest capture first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScanPage" }
+              x-mock: scans_list.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Scans]
+      summary: Upload a fundus photograph and queue it for analysis
+      description: |
+        The response comes back at once with status `queued`. The model runs in
+        the background. Poll `GET /analyses/{analysis_id}` until `status` is
+        `completed` or `failed` (see section 3 of API_CONTRACT.md).
+
+        Limits: JPEG or PNG, at most 15 MB, shortest side at least 512 px.
+      operationId: uploadScan
+      x-roles: [doctor, admin]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/ScanUpload" }
+      responses:
+        "202":
+          description: Image stored and analysis queued.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScanAccepted" }
+              x-mock: scan_upload_accepted.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: "`forbidden`, or `consent_required` when the patient has no consent in force."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_consent_required.json
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413":
+          description: "`file_too_large`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_file_too_large.json
+        "415":
+          description: "`unsupported_image_type`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_unsupported_image_type.json
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /scans/{scan_id}:
+    parameters:
+      - $ref: "#/components/parameters/ScanId"
+    get:
+      tags: [Scans]
+      summary: One scan with its newest analysis and its report status
+      operationId: getScan
+      x-roles: [doctor, admin]
+      responses:
+        "200":
+          description: Scan.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Scan" }
+              x-mock: scan.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /scans/{scan_id}/analyses:
+    parameters:
+      - $ref: "#/components/parameters/ScanId"
+    post:
+      tags: [Analyses]
+      summary: Run the current model again on a stored scan
+      description: |
+        Creates a new analysis; older analyses are kept. Used after a model
+        update or when a doctor asks for changes on a report. Like an upload,
+        it needs the patient's consent to be in force (`403 consent_required`).
+      operationId: rerunAnalysis
+      x-roles: [doctor, admin]
+      responses:
+        "202":
+          description: Analysis queued.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Analysis" }
+              x-mock: analysis_queued.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`analysis_in_progress` (an analysis of this scan is still queued or processing), or `report_already_signed`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_analysis_in_progress.json
+
+  /analyses/{analysis_id}:
+    parameters:
+      - $ref: "#/components/parameters/AnalysisId"
+    get:
+      tags: [Analyses]
+      summary: Status and result of one analysis (poll this)
+      description: |
+        `status` moves `queued` -> `processing` -> `completed` or `failed`.
+        When `completed`, read `outcome`:
+        - `screened`: `result` holds the prediction, the calibrated probability and the heat map.
+        - `ungradable`: the image failed the quality gate; `quality.flags` says why; `result` is null.
+        - `abstained`: the model was not confident enough; `result` is filled for the doctor
+          but must be shown as "needs clinician review", not as a finding.
+      operationId: getAnalysis
+      x-roles: [doctor, admin]
+      responses:
+        "200":
+          description: Analysis. The `Retry-After` header suggests when to poll again.
+          headers:
+            Retry-After:
+              description: Seconds to wait before the next poll. Sent while status is `queued` or `processing`.
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Analysis" }
+              x-mock: analysis_completed_screened.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /reports:
+    get:
+      tags: [Reports]
+      summary: Reports of the caller's organisation (the doctor's work list)
+      operationId: listReports
+      x-roles: [doctor, admin]
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ReportStatus" }
+        - name: patient_id
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Reports, oldest unsigned first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportPage" }
+              x-mock: reports_list.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /reports/{report_id}:
+    parameters:
+      - $ref: "#/components/parameters/ReportId"
+    get:
+      tags: [Reports]
+      summary: One report with its scan and analysis
+      operationId: getReport
+      x-roles: [doctor, admin]
+      responses:
+        "200":
+          description: Report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+              x-mock: report_draft.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Reports]
+      summary: Edit the clinician part of an unsigned report
+      description: |
+        Editing a report in `changes_requested` moves it back to `draft`. Send the
+        `version` you loaded; an edit made against an older version is refused.
+      operationId: updateReport
+      x-roles: [doctor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportUpdate" }
+            x-mock: req_report_update.json
+      responses:
+        "200":
+          description: Updated report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+              x-mock: report_draft.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`report_already_signed`, or `report_changed` when `version` is not the report's current version."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_report_already_signed.json
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /reports/{report_id}/decision:
+    parameters:
+      - $ref: "#/components/parameters/ReportId"
+    post:
+      tags: [Reports]
+      summary: Approve (sign) a report or request changes
+      description: |
+        `approve` needs `clinician_assessment` and `recommendation` to be set
+        first. It freezes the report and makes it visible to the patient. It is
+        refused with `analysis_in_progress` while a new analysis of the scan is
+        still running, because the draft is about to be rebuilt.
+        `request_changes` needs a `comment` and keeps the report hidden from
+        the patient (assumption A6).
+      operationId: decideReport
+      x-roles: [doctor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportDecision" }
+            x-mock: req_report_decision.json
+      responses:
+        "200":
+          description: Report after the decision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+              x-mock: report_signed.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`report_already_signed`, `report_changed`, `analysis_in_progress`, or `report_incomplete` when approving without an assessment and a recommendation."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              x-mock: error_report_already_signed.json
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /audit-logs:
+    get:
+      tags: [Audit]
+      summary: Who read or changed what, in the caller's organisation
+      operationId: listAuditLogs
+      x-roles: [admin]
+      parameters:
+        - name: patient_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: actor_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: action
+          in: query
+          schema: { $ref: "#/components/schemas/AuditAction" }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Audit entries, newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditLogPage" }
+              x-mock: audit_logs.json
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    PatientId:
+      name: patient_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ScanId:
+      name: scan_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AnalysisId:
+      name: analysis_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ReportId:
+      name: report_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: page_size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    Unauthorized:
+      description: "`unauthorized` (no token or a bad token) or `token_expired` (call `/auth/refresh`)."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          x-mock: error_token_expired.json
+    Forbidden:
+      description: "`forbidden`: the caller's role or organisation may not do this. `password_change_required`: a staff account must first replace its temporary password."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          x-mock: error_forbidden.json
+    NotFound:
+      description: "`not_found`. Also returned for objects of another organisation, so their existence is not revealed."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          x-mock: error_not_found.json
+    ValidationError:
+      description: "`validation_error`: `error.details` lists each bad field."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          x-mock: error_validation.json
+
+  schemas:
+    # ---------- shared ----------
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error, request_id]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: { $ref: "#/components/schemas/ErrorCode" }
+            message:
+              type: string
+              description: English text for developers. Do not show it to users as is.
+            details:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [field, issue]
+                properties:
+                  field: { type: string }
+                  issue: { type: string }
+        request_id:
+          type: string
+          description: Quote this when reporting a problem to the backend team.
+    ErrorCode:
+      type: string
+      enum:
+        - validation_error
+        - unauthorized
+        - invalid_credentials
+        - token_expired
+        - forbidden
+        - consent_required
+        - not_found
+        - email_taken
+        - invalid_link_code
+        - already_linked
+        - analysis_in_progress
+        - report_already_signed
+        - report_incomplete
+        - report_changed
+        - password_change_required
+        - request_too_large
+        - file_too_large
+        - unsupported_image_type
+        - rate_limited
+        - internal_error
+    Eye:
+      type: string
+      enum: [right, left]
+    Role:
+      type: string
+      enum: [patient, doctor, admin]
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, api_version, time]
+      properties:
+        status: { type: string, enum: [ok] }
+        api_version: { type: string }
+        time: { type: string, format: date-time }
+    ModelInfo:
+      type: object
+      additionalProperties: false
+      required: [name, version, task, input_size, threshold, abstain_band, loaded_at]
+      properties:
+        name: { type: string }
+        version: { type: string }
+        task: { type: string, enum: [referable_glaucoma_screening] }
+        input_size: { type: integer }
+        threshold:
+          type: number
+          description: Calibrated probability at or above which the prediction is `referable`.
+        abstain_band:
+          type: object
+          additionalProperties: false
+          required: [low, high]
+          description: The model abstains when the calibrated probability falls between `low` and `high`.
+          properties:
+            low: { type: number }
+            high: { type: number }
+        loaded_at: { type: string, format: date-time }
+    Dashboard:
+      type: object
+      additionalProperties: false
+      required: [patients_total, scans_today, analyses_in_progress, reports_pending_review]
+      properties:
+        patients_total: { type: integer }
+        scans_today: { type: integer }
+        analyses_in_progress: { type: integer }
+        reports_pending_review: { type: integer }
+
+    # ---------- auth and users ----------
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, full_name]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 10 }
+        full_name: { type: string }
+        phone: { type: [string, "null"] }
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+    TokenPair:
+      type: object
+      additionalProperties: false
+      required: [access_token, refresh_token, token_type, expires_in, user]
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        token_type: { type: string, enum: [bearer] }
+        expires_in:
+          type: integer
+          description: Lifetime of the access token in seconds.
+        user: { $ref: "#/components/schemas/User" }
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, email, full_name, role, organisation_id, patient_id, must_change_password, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        full_name: { type: string }
+        phone: { type: [string, "null"] }
+        role: { $ref: "#/components/schemas/Role" }
+        organisation_id:
+          type: [string, "null"]
+          format: uuid
+          description: Set for doctors and admins. Null for patients.
+        patient_id:
+          type: [string, "null"]
+          format: uuid
+          description: Set for a patient whose account is linked to a clinic record. Null otherwise.
+        must_change_password:
+          type: boolean
+          description: True for a staff account that still has the temporary password an admin gave it. Show the change-password screen.
+        created_at: { type: string, format: date-time }
+    MeUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        full_name: { type: string }
+        phone: { type: [string, "null"] }
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      required: [current_password, new_password]
+      properties:
+        current_password: { type: string }
+        new_password: { type: string, minLength: 10 }
+    UserCreate:
+      type: object
+      additionalProperties: false
+      required: [email, full_name, role, temporary_password]
+      properties:
+        email: { type: string, format: email }
+        full_name: { type: string }
+        role: { type: string, enum: [doctor, admin] }
+        temporary_password: { type: string, minLength: 10 }
+    UserPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/User" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+    Organisation:
+      type: object
+      additionalProperties: false
+      required: [id, name, type]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { type: string, enum: [clinic, hospital] }
+
+    # ---------- patients and consent ----------
+    RiskFactors:
+      type: object
+      additionalProperties: false
+      description: Each value is true, false or null (not asked).
+      properties:
+        family_history_glaucoma: { type: [boolean, "null"] }
+        diabetes: { type: [boolean, "null"] }
+        hypertension: { type: [boolean, "null"] }
+        high_myopia: { type: [boolean, "null"] }
+    Patient:
+      type: object
+      additionalProperties: false
+      required: [id, organisation_id, user_id, full_name, date_of_birth, sex, risk_factors, has_active_consent, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        organisation_id: { type: string, format: uuid }
+        user_id:
+          type: [string, "null"]
+          format: uuid
+          description: The patient's own app account, when they have one.
+        full_name: { type: string }
+        date_of_birth: { type: string, format: date }
+        sex: { type: string, enum: [male, female] }
+        phone: { type: [string, "null"] }
+        email: { type: [string, "null"], format: email }
+        medical_record_number: { type: [string, "null"] }
+        risk_factors: { $ref: "#/components/schemas/RiskFactors" }
+        has_active_consent: { type: boolean }
+        last_scan_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PatientCreate:
+      type: object
+      additionalProperties: false
+      required: [full_name, date_of_birth, sex]
+      properties:
+        full_name: { type: string }
+        date_of_birth: { type: string, format: date }
+        sex: { type: string, enum: [male, female] }
+        phone: { type: [string, "null"] }
+        email: { type: [string, "null"], format: email }
+        medical_record_number: { type: [string, "null"] }
+        risk_factors: { $ref: "#/components/schemas/RiskFactors" }
+    PatientUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        full_name: { type: string }
+        date_of_birth: { type: string, format: date }
+        sex: { type: string, enum: [male, female] }
+        phone: { type: [string, "null"] }
+        email: { type: [string, "null"], format: email }
+        medical_record_number: { type: [string, "null"] }
+        risk_factors: { $ref: "#/components/schemas/RiskFactors" }
+    PatientPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Patient" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+    LinkCode:
+      type: object
+      additionalProperties: false
+      required: [code, expires_at]
+      properties:
+        code:
+          type: string
+          description: Eight characters, shown as `XXXX-XXXX`.
+        expires_at: { type: string, format: date-time }
+    LinkRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: Upper or lower case, with or without the dash.
+    Consent:
+      type: object
+      additionalProperties: false
+      required: [id, patient_id, type, granted, method, recorded_by, recorded_at]
+      properties:
+        id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        type: { type: string, enum: [ai_screening] }
+        granted: { type: boolean }
+        method: { type: string, enum: [in_app, paper, verbal] }
+        note: { type: [string, "null"] }
+        recorded_by: { type: string, format: uuid }
+        recorded_at: { type: string, format: date-time }
+    ConsentCreate:
+      type: object
+      additionalProperties: false
+      required: [type, granted, method]
+      properties:
+        type: { type: string, enum: [ai_screening] }
+        granted: { type: boolean }
+        method: { type: string, enum: [in_app, paper, verbal] }
+        note: { type: [string, "null"] }
+    ConsentList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Consent" } }
+
+    # ---------- scans and analyses ----------
+    ScanUpload:
+      type: object
+      required: [file, eye]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: JPEG or PNG fundus photograph.
+        eye: { $ref: "#/components/schemas/Eye" }
+        captured_at:
+          type: string
+          format: date-time
+          description: When the photograph was taken. Defaults to the upload time.
+    Scan:
+      type: object
+      additionalProperties: false
+      required: [id, patient_id, eye, captured_at, uploaded_by, uploaded_at, image_url, image_url_expires_at, width, height, latest_analysis, report]
+      properties:
+        id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        eye: { $ref: "#/components/schemas/Eye" }
+        captured_at: { type: string, format: date-time }
+        uploaded_by: { type: string, format: uuid }
+        uploaded_at: { type: string, format: date-time }
+        image_url: { type: string, format: uri }
+        image_url_expires_at: { type: string, format: date-time }
+        width: { type: integer }
+        height: { type: integer }
+        latest_analysis:
+          oneOf:
+            - { $ref: "#/components/schemas/Analysis" }
+            - { type: "null" }
+        report:
+          oneOf:
+            - { $ref: "#/components/schemas/ReportSummary" }
+            - { type: "null" }
+    ScanPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Scan" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+    ScanAccepted:
+      type: object
+      additionalProperties: false
+      required: [scan, analysis]
+      properties:
+        scan: { $ref: "#/components/schemas/Scan" }
+        analysis: { $ref: "#/components/schemas/Analysis" }
+    AnalysisStatus:
+      type: string
+      enum: [queued, processing, completed, failed]
+    AnalysisOutcome:
+      type: string
+      enum: [screened, ungradable, abstained]
+    QualityFlag:
+      type: string
+      enum: [too_dark, too_bright, blurred, disc_not_found, not_a_fundus_image]
+    Quality:
+      type: object
+      additionalProperties: false
+      required: [gradable, score, flags]
+      properties:
+        gradable: { type: boolean }
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: 1 is best.
+        flags: { type: array, items: { $ref: "#/components/schemas/QualityFlag" } }
+    AnalysisResult:
+      type: object
+      additionalProperties: false
+      required: [prediction, probability, threshold, heatmap_url, heatmap_url_expires_at, cup_to_disc_ratio]
+      properties:
+        prediction:
+          type: string
+          enum: [referable, non_referable]
+          description: A screening suggestion for the clinician. It is not a diagnosis.
+        probability:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Calibrated probability of referable glaucoma.
+        threshold: { type: number }
+        heatmap_url:
+          type: [string, "null"]
+          format: uri
+          description: Grad-CAM++ overlay on the disc crop.
+        heatmap_url_expires_at: { type: [string, "null"], format: date-time }
+        cup_to_disc_ratio:
+          type: [number, "null"]
+          description: Reserved. Null until the segmentation model exists.
+    ModelRef:
+      type: object
+      additionalProperties: false
+      required: [name, version]
+      properties:
+        name: { type: string }
+        version: { type: string }
+    Analysis:
+      type: object
+      additionalProperties: false
+      required: [id, scan_id, status, outcome, model, quality, result, abstain_reason, error, queued_at, started_at, completed_at]
+      properties:
+        id: { type: string, format: uuid }
+        scan_id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/AnalysisStatus" }
+        outcome:
+          oneOf:
+            - { $ref: "#/components/schemas/AnalysisOutcome" }
+            - { type: "null" }
+          description: Null until status is `completed`.
+        model:
+          oneOf:
+            - { $ref: "#/components/schemas/ModelRef" }
+            - { type: "null" }
+          description: The model version that produced this analysis. Null while queued.
+        quality:
+          oneOf:
+            - { $ref: "#/components/schemas/Quality" }
+            - { type: "null" }
+        result:
+          oneOf:
+            - { $ref: "#/components/schemas/AnalysisResult" }
+            - { type: "null" }
+          description: Filled for `screened` and `abstained`. Null otherwise.
+        abstain_reason:
+          type: [string, "null"]
+          enum: [low_confidence, out_of_distribution, null]
+        error:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [code, message]
+              properties:
+                code: { type: string }
+                message: { type: string }
+            - { type: "null" }
+          description: Filled when status is `failed`.
+        queued_at: { type: string, format: date-time }
+        started_at: { type: [string, "null"], format: date-time }
+        completed_at: { type: [string, "null"], format: date-time }
+
+    # ---------- reports ----------
+    ReportStatus:
+      type: string
+      enum: [draft, changes_requested, signed]
+    ClinicianAssessment:
+      type: string
+      enum: [agree, disagree, inconclusive]
+      description: The doctor's view of the AI suggestion.
+    Recommendation:
+      type: string
+      enum: [routine_follow_up, repeat_imaging, refer_to_specialist]
+    ReportSummary:
+      type: object
+      additionalProperties: false
+      required: [id, status, signed_at]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/ReportStatus" }
+        signed_at: { type: [string, "null"], format: date-time }
+    Report:
+      type: object
+      additionalProperties: false
+      required: [id, patient_id, scan_id, analysis_id, status, version, draft_text, clinician_assessment, recommendation, clinician_notes, decision_comment, signed_by, signed_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        patient_name: { type: string }
+        scan_id: { type: string, format: uuid }
+        eye: { $ref: "#/components/schemas/Eye" }
+        captured_at: { type: string, format: date-time }
+        analysis_id: { type: string, format: uuid }
+        analysis_outcome: { $ref: "#/components/schemas/AnalysisOutcome" }
+        status: { $ref: "#/components/schemas/ReportStatus" }
+        version:
+          type: integer
+          description: Starts at 1 and goes up each time the draft is rebuilt from a new analysis.
+        draft_text:
+          type: string
+          description: Text generated by the system from the analysis. Read-only.
+        clinician_assessment:
+          oneOf:
+            - { $ref: "#/components/schemas/ClinicianAssessment" }
+            - { type: "null" }
+        recommendation:
+          oneOf:
+            - { $ref: "#/components/schemas/Recommendation" }
+            - { type: "null" }
+        clinician_notes: { type: [string, "null"] }
+        decision_comment:
+          type: [string, "null"]
+          description: The reason given with the last `request_changes`.
+        signed_by: { type: [string, "null"], format: uuid }
+        signed_by_name: { type: [string, "null"] }
+        signed_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ReportPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Report" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+    ReportUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          description: The `version` of the report this was prepared against. If the report has been rebuilt since, the answer is `409 report_changed`.
+        clinician_assessment:
+          oneOf:
+            - { $ref: "#/components/schemas/ClinicianAssessment" }
+            - { type: "null" }
+        recommendation:
+          oneOf:
+            - { $ref: "#/components/schemas/Recommendation" }
+            - { type: "null" }
+        clinician_notes: { type: [string, "null"] }
+    ReportDecision:
+      type: object
+      additionalProperties: false
+      required: [decision, version]
+      properties:
+        version:
+          type: integer
+          description: The `version` of the report this was prepared against. If the report has been rebuilt since, the answer is `409 report_changed`.
+        decision: { type: string, enum: [approve, request_changes] }
+        comment:
+          type: [string, "null"]
+          description: Required with `request_changes`.
+    PatientReport:
+      type: object
+      additionalProperties: false
+      description: What a patient sees. No probability, no heat map, no draft text.
+      required: [id, eye, captured_at, signed_at, doctor_name, organisation_name, screening_result, recommendation, clinician_notes]
+      properties:
+        id: { type: string, format: uuid }
+        eye: { $ref: "#/components/schemas/Eye" }
+        captured_at: { type: string, format: date-time }
+        signed_at: { type: string, format: date-time }
+        doctor_name: { type: string }
+        organisation_name: { type: string }
+        screening_result:
+          type: string
+          enum: [no_signs_found, referral_advised, inconclusive]
+          description: The result as confirmed by the doctor who signed.
+        recommendation: { $ref: "#/components/schemas/Recommendation" }
+        clinician_notes: { type: [string, "null"] }
+    PatientReportPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PatientReport" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+
+    # ---------- audit ----------
+    AuditAction:
+      type: string
+      enum:
+        - auth.login
+        - auth.login_failed
+        - patient.create
+        - patient.read
+        - patient.update
+        - consent.record
+        - scan.upload
+        - scan.read
+        - analysis.run
+        - analysis.read
+        - report.read
+        - report.update
+        - report.approve
+        - report.request_changes
+        - user.create
+        - auth.password_change
+    AuditLog:
+      type: object
+      additionalProperties: false
+      required: [id, occurred_at, actor_id, actor_role, action, resource_type, resource_id, patient_id]
+      properties:
+        id: { type: string, format: uuid }
+        occurred_at: { type: string, format: date-time }
+        actor_id: { type: [string, "null"], format: uuid }
+        actor_name: { type: [string, "null"] }
+        actor_role:
+          oneOf:
+            - { $ref: "#/components/schemas/Role" }
+            - { type: "null" }
+        action: { $ref: "#/components/schemas/AuditAction" }
+        resource_type: { type: string, enum: [user, patient, consent, scan, analysis, report] }
+        resource_id: { type: [string, "null"], format: uuid }
+        patient_id: { type: [string, "null"], format: uuid }
+        details:
+          type: object
+          description: Extra facts about the event, for example the model version of an analysis.
+    AuditLogPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AuditLog" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
