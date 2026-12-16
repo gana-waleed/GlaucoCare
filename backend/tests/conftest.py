@@ -1,11 +1,18 @@
 """Shared test setup: a fresh database per test, two organisations, and a
-client whose every response is checked against docs/api-contracts/openapi.yaml."""
+client whose every response is checked against docs/api-contracts/openapi.yaml.
+
+The tests run on SQLite unless GLAUCOCARE_TEST_DATABASE_URL names another database, for example
+    postgresql+psycopg://postgres@localhost:5432/postgres
+Everything in that database's public schema is deleted before each test, so point it only at a
+database made for testing. CI runs the tests both ways.
+"""
 import os
 import re
 import sys
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, ROOT)
@@ -15,26 +22,16 @@ import contractlib  # noqa: E402
 from app.core.config import API_PREFIX, Settings  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.models import Base, Organisation, User, utcnow  # noqa: E402
+from app.models import Base, Organisation, User  # noqa: E402
 
 SPEC = contractlib.load()
 MODEL_DIR = os.path.join(ROOT, "models", "efficientnet_b0_chaksu_disc-1.0.0")
 HAS_MODEL = os.path.isfile(os.path.join(MODEL_DIR, "model.json"))
+TEST_DATABASE_URL = os.environ.get("GLAUCOCARE_TEST_DATABASE_URL") or None
 PASSWORD = "test-Passw0rd-for-tests"
 # Contract routes as regular expressions, longest first so /me/reports is tried before /me.
 ROUTES = sorted(((re.compile("^" + re.sub(r"\{\w+\}", "[^/]+", r) + "$"), r) for r in SPEC["paths"]),
                 key=lambda x: -len(x[1]))
-
-
-class NoModel:
-    """Stands where the model package would be when its files are absent, as on the CI server (they are
-    not kept in git). It answers GET /models/current and nothing else: it cannot analyse a photograph,
-    and the tests that need a real analysis are skipped instead (see test_inference.py)."""
-    name, version, size, threshold, band = "none", "0.0.0", 320, 0.5, (0.4, 0.6)
-    meta = {"task": "referable_glaucoma_screening"}
-
-    def __init__(self):
-        self.loaded_at = utcnow()
 
 
 class ContractClient:
@@ -88,16 +85,29 @@ class ContractClient:
         return other
 
 
+def empty_database(tmp_path, name: str = "test.db") -> str:
+    """The address of a database with nothing in it: a new SQLite file, or the test server wiped clean."""
+    if TEST_DATABASE_URL is None:
+        return f"sqlite:///{tmp_path / name}"
+    if not TEST_DATABASE_URL.startswith("postgresql"):
+        raise RuntimeError("GLAUCOCARE_TEST_DATABASE_URL must be a PostgreSQL address")
+    engine = create_engine(TEST_DATABASE_URL)
+    with engine.begin() as connection:
+        connection.execute(text("SET lock_timeout = '20s'"))        # fail, rather than hang, if a test left a connection open
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+    engine.dispose()
+    return TEST_DATABASE_URL
+
+
 @pytest.fixture
 def app(tmp_path):
     # inline_worker off: tests run the queue themselves with worker.run_pending(app), so nothing is timing-dependent
-    settings = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'test.db'}",
+    settings = Settings(_env_file=None, database_url=empty_database(tmp_path),
                         jwt_secret="test-secret-test-secret-test-secret-0123",
                         storage_dir=str(tmp_path / "storage"), inline_worker=False,
                         model_dir=MODEL_DIR)
     app = create_app(settings)
-    if not HAS_MODEL:
-        app.state.get_package = NoModel
     # The tests build the tables straight from the models, which is fast. test_migrations.py proves
     # that the migrations in backend/alembic build exactly the same tables.
     Base.metadata.create_all(app.state.engine)

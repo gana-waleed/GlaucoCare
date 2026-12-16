@@ -19,15 +19,11 @@ from app.db.migrate import alembic_config, downgrade, upgrade
 from app.db.session import make_engine
 from app.main import create_app
 from app.models import Base, Organisation, User
-from conftest import PASSWORD, ROOT, ContractClient
-
-
-def url_in(tmp_path):
-    return f"sqlite:///{tmp_path / 'migrated.db'}"
+from conftest import PASSWORD, ROOT, ContractClient, empty_database
 
 
 def test_migrations_build_exactly_the_tables_in_the_models(tmp_path):
-    url = url_in(tmp_path)
+    url = empty_database(tmp_path, "migrated.db")
     upgrade(url)
     engine = make_engine(url)
     with engine.connect() as connection:
@@ -40,7 +36,7 @@ def test_migrations_build_exactly_the_tables_in_the_models(tmp_path):
 
 
 def test_every_migration_can_be_undone(tmp_path):
-    url = url_in(tmp_path)
+    url = empty_database(tmp_path, "migrated.db")
     upgrade(url)
     downgrade(url, "base")
     engine = make_engine(url)
@@ -53,11 +49,11 @@ def test_every_migration_can_be_undone(tmp_path):
 
 def test_there_is_one_line_of_migrations(tmp_path):
     """Two people adding a migration at the same time gives two heads; that must be merged before it lands."""
-    assert len(ScriptDirectory.from_config(alembic_config(url_in(tmp_path))).get_heads()) == 1
+    assert len(ScriptDirectory.from_config(alembic_config(empty_database(tmp_path, "migrated.db"))).get_heads()) == 1
 
 
 def test_the_api_runs_on_a_database_built_by_the_migrations(tmp_path):
-    url = url_in(tmp_path)
+    url = empty_database(tmp_path, "migrated.db")
     upgrade(url)
     app = create_app(Settings(_env_file=None, database_url=url, jwt_secret="test-secret-test-secret-test-secret-0123",
                               storage_dir=str(tmp_path / "storage"), inline_worker=False))

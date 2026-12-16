@@ -9,6 +9,7 @@ pyjwt>=2.9
 argon2-cffi>=23.1
 python-multipart>=0.0.9
 pyyaml>=6.0
+psycopg[binary]>=3.2       # PostgreSQL driver. Development still runs on SQLite by default.
 
 # the worker that runs the model (moves out when ai-services/fundus-service exists)
 numpy>=2.0
